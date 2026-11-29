@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ULTRON AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px;text-align:center;
+ background:#111c32;border-bottom:1px solid #244a85;
+}
+header h1{color:#48a5ff;margin:0;font-size:30px}
+header p{color:#9bbbe5;font-size:12px}
+main{max-width:700px;margin:auto;padding:18px}
+#chat{
+ height:58vh;overflow-y:auto;
+ background:#101a2b;border-radius:15px;
+ padding:15px;
+}
+.msg{
+ padding:12px;margin:10px 0;
+ border-radius:12px;line-height:1.5;
+ overflow-wrap:anywhere;
+}
+.bot{background:#1c3456}
+.user{background:#0757a4;text-align:right}
+#status{color:#8ebcff;font-size:13px;margin:12px 0}
+.controls{display:flex;gap:8px;margin-top:12px}
+input{
+ flex:1;min-width:0;padding:14px;
+ border:1px solid #3866a0;border-radius:10px;
+ background:#17243a;color:white;font-size:16px;
+}
+button{
+ padding:12px 16px;border:0;border-radius:10px;
+ background:#087cf0;color:white;font-weight:bold;
+}
+button:disabled{opacity:.5}
+.note{color:#91a6c4;font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>⚡ ULTRON AI</h1>
+<p>YOUR PERSONAL AI ASSISTANT</p>
+</header>
+<main>
+<div id="chat">
+<div class="msg bot">
+Hello! I am ULTRON AI. Ask me anything!
+</div>
+</div>
+<div id="status">AI model is not loaded yet.</div>
+<div class="controls">
+<input id="question" placeholder="Ask ULTRON anything...">
+<button id="send">SEND</button>
+</div>
+<p class="note">Powered by an open-source browser AI model. No API key.</p>
+</main>
+<script type="module">
+import { pipeline, env }
+from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+
+const chat = document.getElementById('chat');
+const status = document.getElementById('status');
+const input = document.getElementById('question');
+const send = document.getElementById('send');
+
+let generator = null;
+let busy = false;
+
+function message(text,who){
+ const div=document.createElement('div');
+ div.className='msg '+who;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+ return div;
+}
+
+async function loadModel(){
+ if(generator) return;
+ status.textContent='Downloading AI model... Please wait.';
+ send.disabled=true;
+ try{
+ generator=await pipeline(
+ 'text2text-generation',
+ 'Xenova/flan-t5-small'
+ );
+ status.textContent='ULTRON AI is ready!';
+ }catch(error){
+ status.textContent='Model could not load. Check internet and reload.';
+ throw error;
+ }finally{
+ send.disabled=false;
+ }
+}
+
+async function ask(){
+ const q=input.value.trim();
+ if(!q || busy) return;
+ input.value='';
+ message(q,'user');
+ const reply=message('Thinking...','bot');
+ busy=true;
+ send.disabled=true;
+ try{
+ await loadModel();
+ const result=await generator(
+ 'Answer the following question clearly and helpfully: '+q,
+ {max_new_tokens:120}
+ );
+ reply.textContent=result[0].generated_text || 'Please try again.';
+ }catch(error){
+ reply.textContent='Sorry, I could not load the AI model. Please check your internet and try again.';
+ }finally{
+ busy=false;
+ send.disabled=false;
+ }
+}
+
+send.addEventListener('click',ask);
+input.addEventListener('keydown',e=>{
+ if(e.key==='Enter') ask();
+});
+</script>
+</body>
+</html>
