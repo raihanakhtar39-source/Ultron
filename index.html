@@ -1,0 +1,718 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ULTRON AI</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#212121;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+
+header{
+ height:65px;
+ background:#171717;
+ border-bottom:1px solid #383838;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:0 16px;
+}
+
+header h1{
+ color:#fff;
+ font-size:22px;
+ margin:0;
+}
+
+header small{color:#aaa}
+
+main{
+ max-width:800px;
+ margin:auto;
+ padding:12px;
+}
+
+#chat{
+ height:calc(100dvh - 245px);
+ min-height:280px;
+ overflow-y:auto;
+ padding:10px 3px;
+}
+
+.msg{
+ padding:14px 16px;
+ margin:14px 0;
+ border-radius:17px;
+ line-height:1.6;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+
+.bot{
+ background:#303030;
+ margin-right:9%;
+}
+
+.user{
+ background:#343541;
+ margin-left:12%;
+}
+
+.msg img{
+ max-width:100%;
+ max-height:300px;
+ display:block;
+ margin-top:8px;
+ border-radius:12px;
+}
+
+#status{
+ color:#aaa;
+ font-size:12px;
+ padding:7px;
+}
+
+#preview{
+ display:none;
+ margin:8px 0;
+}
+
+#preview img{
+ max-width:130px;
+ max-height:130px;
+ border-radius:10px;
+}
+
+.controls{
+ display:flex;
+ gap:7px;
+ align-items:center;
+ background:#303030;
+ border:1px solid #555;
+ border-radius:18px;
+ padding:8px;
+}
+
+input[type=text]{
+ flex:1;
+ min-width:0;
+ background:transparent;
+ border:0;
+ outline:none;
+ color:white;
+ padding:12px;
+ font-size:16px;
+}
+
+button{
+ border:0;
+ border-radius:12px;
+ padding:12px;
+ cursor:pointer;
+ font-weight:bold;
+}
+
+.send{
+ background:white;
+ color:#111;
+ font-size:19px;
+ min-width:43px;
+}
+
+.tools{
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+ margin-top:10px;
+}
+
+.tool{
+ background:#343541;
+ color:white;
+ border:1px solid #555;
+}
+
+.tool:disabled{
+ opacity:.5;
+}
+
+#clear{
+ background:transparent;
+ color:#bbb;
+ margin-top:9px;
+}
+
+footer{
+ text-align:center;
+ color:#888;
+ font-size:11px;
+ padding:8px;
+}
+
+@media(max-width:450px){
+ header small{font-size:10px}
+ main{padding:8px}
+ .tools{gap:5px}
+ .tool{font-size:12px;padding:10px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h1>⚡ ULTRON</h1>
+ <small>Created by Raihan Akhtar</small>
+</header>
+
+<main>
+
+ <div id="chat">
+  <div class="msg bot">
+   Hello! I am ULTRON AI.
+
+   I was created by Raihan Akhtar.
+
+   You can type, speak or upload an image!
+  </div>
+ </div>
+
+ <div id="status">ULTRON AI is ready!</div>
+
+ <div id="preview">
+  <img id="previewImage" alt="Selected image">
+  <button id="removeImage" class="tool">Remove image</button>
+ </div>
+
+ <div class="controls">
+  <input
+   type="text"
+   id="question"
+   placeholder="Message ULTRON..."
+   autocomplete="off"
+  >
+  <button class="send" id="send">↑</button>
+ </div>
+
+ <div class="tools">
+
+  <button class="tool" id="mic">🎤 Voice</button>
+
+  <button class="tool" id="stopVoice">🔇 Stop voice</button>
+
+  <button class="tool" id="uploadButton">📷 Image</button>
+
+  <button class="tool" id="generate">🎨 Create image</button>
+
+  <input
+   type="file"
+   id="imageInput"
+   accept="image/*"
+   hidden
+  >
+
+ </div>
+
+ <button id="clear">＋ New Chat</button>
+
+</main>
+
+<footer>
+ ULTRON AI • Created by Raihan Akhtar
+</footer>
+
+<script type="module">
+
+import {
+ pipeline,
+ env
+} from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("question");
+const send = document.getElementById("send");
+const status = document.getElementById("status");
+
+const mic = document.getElementById("mic");
+const stopVoice = document.getElementById("stopVoice");
+const uploadButton = document.getElementById("uploadButton");
+const imageInput = document.getElementById("imageInput");
+const preview = document.getElementById("preview");
+const previewImage = document.getElementById("previewImage");
+const removeImage = document.getElementById("removeImage");
+const generate = document.getElementById("generate");
+
+let generator = null;
+let busy = false;
+let selectedImage = null;
+let recognition = null;
+let voiceEnabled = true;
+
+// Add a message to chat
+
+function message(text,type){
+
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=text;
+
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+
+ return div;
+}
+
+// Speak answers
+
+function speak(text){
+
+ if(!voiceEnabled) return;
+
+ if(!("speechSynthesis" in window)) return;
+
+ window.speechSynthesis.cancel();
+
+ const speech = new SpeechSynthesisUtterance(text);
+
+ speech.lang = /[\u0900-\u097F]/.test(text)
+   ? "hi-IN"
+   : "en-IN";
+
+ speech.rate = 1;
+ speech.pitch = 1;
+
+ window.speechSynthesis.speak(speech);
+}
+
+// Quick answers
+
+function quickAnswer(question){
+
+ const q=question.toLowerCase().trim();
+
+ if(
+  q.includes("who created you") ||
+  q.includes("who made you") ||
+  q.includes("your creator") ||
+  q.includes("creator name")
+ ){
+  return "I am ULTRON AI, created by Raihan Akhtar!";
+ }
+
+ if(
+  q.includes("what is your name") ||
+  q.includes("who are you")
+ ){
+  return "My name is ULTRON AI. I am your personal AI assistant, created by Raihan Akhtar.";
+ }
+
+ if(/^(hi|hello|hey|hii)[!. ]*$/i.test(q)){
+  return "Hello! I am ULTRON AI. How can I help you today?";
+ }
+
+ return null;
+}
+
+// Numbered point formatting for model responses
+
+function formatPoints(text){
+
+ const clean=text.trim();
+
+ if(!clean) return "Please try asking another question.";
+
+ if(/(^|\n)\s*(\d+\.|[-*•])\s/.test(clean)){
+  return clean;
+ }
+
+ const sentences=clean.match(/[^.!?]+[.!?]?/g)||[clean];
+
+ if(sentences.length<2) return clean;
+
+ return sentences
+  .map((s,i)=>(i+1)+". "+s.trim())
+  .join("\n");
+}
+
+// Search online information
+
+async function searchOnline(question){
+
+ try{
+
+  const url=
+   "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="
+   +encodeURIComponent(question)
+   +"&format=json&origin=*";
+
+  const response=await fetch(url);
+  const data=await response.json();
+
+  const first=data.query.search[0];
+
+  if(!first) return null;
+
+  const detailUrl=
+   "https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles="
+   +encodeURIComponent(first.title)
+   +"&format=json&origin=*";
+
+  const detailResponse=await fetch(detailUrl);
+  const detailData=await detailResponse.json();
+
+  const page=Object.values(detailData.query.pages)[0];
+
+  if(!page || !page.extract) return null;
+
+  return page.extract.slice(0,1600);
+
+ }catch(error){
+
+  return null;
+
+ }
+}
+
+// Load browser AI model
+
+async function loadModel(){
+
+ if(generator) return;
+
+ status.textContent="Downloading AI model...";
+
+ generator=await pipeline(
+  "text2text-generation",
+  "Xenova/flan-t5-small"
+ );
+
+ status.textContent="AI model loaded!";
+
+}
+
+// Main chat function
+
+async function ask(){
+
+ const question=input.value.trim();
+
+ if(!question || busy) return;
+
+ const imageToSend=selectedImage;
+
+ input.value="";
+
+ const userMessage=message(question,"user");
+
+ if(imageToSend){
+
+  const img=document.createElement("img");
+  img.src=URL.createObjectURL(imageToSend);
+  img.alt="Uploaded image";
+
+  userMessage.appendChild(img);
+
+  selectedImage=null;
+  preview.style.display="none";
+  previewImage.src="";
+  imageInput.value="";
+ }
+
+ const reply=message("Thinking...","bot");
+
+ busy=true;
+ send.disabled=true;
+
+ try{
+
+  const quick=quickAnswer(question);
+
+  if(quick){
+
+   reply.textContent=quick;
+   speak(quick);
+   return;
+
+  }
+
+  // Image questions need a vision model.
+  // This browser model is text-only.
+
+  if(imageToSend){
+
+   reply.textContent=
+    "I can display your uploaded image, but my current AI model cannot understand images yet. A vision-capable model is needed for image analysis.";
+
+   speak(reply.textContent);
+   return;
+
+  }
+
+  status.textContent="Searching online...";
+
+  const onlineAnswer=await searchOnline(question);
+
+  if(onlineAnswer){
+
+   reply.textContent=formatPoints(onlineAnswer);
+   speak(reply.textContent);
+   return;
+
+  }
+
+  status.textContent="Loading browser AI...";
+
+  await loadModel();
+
+  status.textContent="ULTRON is thinking...";
+
+  const result=await generator(
+   "Answer helpfully in simple English or Hindi. Use numbered points where suitable. Question: "+question,
+   {max_new_tokens:120}
+  );
+
+  const answer=formatPoints(
+   result[0].generated_text||"Please try again."
+  );
+
+  reply.textContent=answer;
+
+  speak(answer);
+
+ }catch(error){
+
+  reply.textContent=
+   "Sorry! I could not answer this question. Check your internet and try again.";
+
+ }finally{
+
+  busy=false;
+  send.disabled=false;
+  status.textContent="ULTRON AI is ready!";
+  input.focus();
+
+ }
+
+}
+
+// Send button
+
+send.addEventListener("click",ask);
+
+input.addEventListener("keydown",function(event){
+
+ if(event.key==="Enter") ask();
+
+});
+
+// Voice recognition
+
+const SpeechRecognition =
+ window.SpeechRecognition ||
+ window.webkitSpeechRecognition;
+
+if(SpeechRecognition){
+
+ recognition=new SpeechRecognition();
+
+ recognition.lang="en-IN";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+
+ recognition.onstart=function(){
+  status.textContent="Listening... Speak now!";
+  mic.textContent="🎙 Listening";
+ };
+
+ recognition.onresult=function(event){
+
+  input.value=event.results[0][0].transcript;
+
+  status.textContent="Voice captured!";
+
+  ask();
+
+ };
+
+ recognition.onerror=function(event){
+
+  status.textContent="Microphone error: "+event.error;
+
+ };
+
+ recognition.onend=function(){
+
+  mic.textContent="🎤 Voice";
+
+ };
+
+ mic.addEventListener("click",function(){
+
+  try{
+   recognition.lang=/[\u0900-\u097F]/.test(input.value)
+    ?"hi-IN":"en-IN";
+   recognition.start();
+  }catch(error){
+   status.textContent="Voice is already listening.";
+  }
+
+ });
+
+}else{
+
+ mic.addEventListener("click",function(){
+
+  status.textContent=
+   "Voice recognition is not supported in this browser. Try Chrome.";
+
+ });
+
+}
+
+// Stop speaking
+
+stopVoice.addEventListener("click",function(){
+
+ voiceEnabled=false;
+
+ if("speechSynthesis" in window){
+  window.speechSynthesis.cancel();
+ }
+
+ status.textContent="Voice replies stopped.";
+
+ setTimeout(function(){
+  voiceEnabled=true;
+ },1000);
+
+});
+
+// Image upload
+
+uploadButton.addEventListener("click",function(){
+
+ imageInput.click();
+
+});
+
+imageInput.addEventListener("change",function(){
+
+ const file=imageInput.files[0];
+
+ if(!file) return;
+
+ if(!file.type.startsWith("image/")){
+  status.textContent="Please select an image.";
+  return;
+ }
+
+ if(file.size>5*1024*1024){
+  status.textContent="Image is too large. Choose an image under 5 MB.";
+  imageInput.value="";
+  return;
+ }
+
+ selectedImage=file;
+
+ previewImage.src=URL.createObjectURL(file);
+ preview.style.display="block";
+
+ status.textContent="Image selected!";
+
+});
+
+removeImage.addEventListener("click",function(){
+
+ selectedImage=null;
+ preview.style.display="none";
+ previewImage.src="";
+ imageInput.value="";
+
+});
+
+// Image generation external playground
+
+generate.addEventListener("click",async function(){
+
+ const prompt=input.value.trim();
+
+ if(!prompt){
+
+  status.textContent=
+   "First type a description of the image you want to create.";
+
+  input.focus();
+  return;
+
+ }
+
+ try{
+
+  if(navigator.clipboard && window.isSecureContext){
+
+   await navigator.clipboard.writeText(prompt);
+
+  }
+
+  window.open(
+   "https://pollinations.ai/play",
+   "_blank",
+   "noopener"
+  );
+
+  status.textContent=
+   "Image playground opened. Paste your prompt there. External service access and limits may apply.";
+
+ }catch(error){
+
+  status.textContent=
+   "Open the image playground and enter your prompt manually.";
+
+  window.open("https://pollinations.ai/play","_blank");
+
+ }
+
+});
+
+// New chat
+
+document.getElementById("clear").addEventListener("click",function(){
+
+ if(busy) return;
+
+ chat.innerHTML="";
+
+ message(
+  "Hello! I am ULTRON AI. How can I help you today?",
+  "bot"
+ );
+
+ input.value="";
+ selectedImage=null;
+ preview.style.display="none";
+ previewImage.src="";
+ imageInput.value="";
+
+ status.textContent="New conversation started!";
+
+ if("speechSynthesis" in window){
+  window.speechSynthesis.cancel();
+ }
+
+});
+
+</script>
+
+</body>
+</html>
